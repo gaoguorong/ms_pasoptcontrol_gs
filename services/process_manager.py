@@ -5,6 +5,10 @@ import sys
 import os
 from fastapi import HTTPException
 
+from conf.logging_config import setup_logger
+
+logger = setup_logger()
+
 class ProcessManager:
     def __init__(self):
         self.processes = {}
@@ -44,7 +48,7 @@ class ProcessManager:
             '-trdseq', str(tradeid),
             '-prd_num', str(prd_num)
         ]
-        
+        logger.info(f"启动命令: {' '.join(cmd)}")
         try:
             proc = subprocess.Popen(
                 cmd,
@@ -63,7 +67,9 @@ class ProcessManager:
                 'start_time': time.time(),
                 'process': proc
             }
-            
+            logger.info(
+                f"启动{mode_name}模式，appid: {appid} tradeid: {tradeid} prd_num: {prd_num}，pid: {proc.pid}"
+            )
             return {
                 "status": "started",
                 "message": f"{mode_name}模式已启动",
@@ -88,7 +94,7 @@ class ProcessManager:
             for key in list(self.processes.keys()):
                 if key.startswith(mode_name):
                     del self.processes[key]
-            
+            logger.info(f"删除{mode_name}模式进程: {existing['pid']}")
             return {"status": "stopped", "message": f"{mode_name}模式已停止", "pid": existing['pid']}
         except subprocess.TimeoutExpired:
             proc.kill()

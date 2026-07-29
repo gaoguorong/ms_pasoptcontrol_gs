@@ -6,12 +6,14 @@ import threading
 from typing import Optional, Callable
 import configparser
 
+from conf.logging_config import setup_logger
+logger = setup_logger()
 
 class MessageBus:
     def __init__(self, host: str = 'localhost', port: int = 5672,
                  username: str = 'guest', password: str = 'guest',
                  virtual_host: str = '/', exchange_name: str = 'ex_message_bus',
-                 async_processing: bool = True):
+                 async_processing: bool = True, heartbeat: int = 60):
         self.host = host
         self.port = port
         self.username = username
@@ -19,10 +21,21 @@ class MessageBus:
         self.virtual_host = virtual_host
         self.exchange_name = exchange_name
         self.async_processing = async_processing
+        self.heartbeat = heartbeat
         self.connection = None
         self.channel = None
         self._is_connected = False
         self._thread_pool = []
+    
+    def _check_connection(self):
+        if self.connection is None:
+            return False
+        try:
+            if self.connection.is_open:
+                return True
+        except Exception:
+            pass
+        return False
     
     def connect(self):
         credentials = pika.PlainCredentials(self.username, self.password)
@@ -30,7 +43,9 @@ class MessageBus:
             host=self.host,
             port=self.port,
             credentials=credentials,
-            virtual_host=self.virtual_host
+            virtual_host=self.virtual_host,
+            heartbeat=self.heartbeat,
+            blocked_connection_timeout=30
         )
         
         try:
@@ -42,9 +57,9 @@ class MessageBus:
                 durable=True
             )
             self._is_connected = True
-            print(f"成功连接到RabbitMQ: {self.host}:{self.port}")
+            logger.info(f"成功连接到RabbitMQ: {self.host}:{self.port} (心跳: {self.heartbeat}s)")
         except Exception as e:
-            print(f"连接RabbitMQ失败: {e}")
+            logger.error(f"连接RabbitMQ失败: {e}")
             raise
     
     def disconnect(self):
@@ -55,28 +70,39 @@ class MessageBus:
         if self.connection and self._is_connected:
             self.connection.close()
             self._is_connected = False
-            print("已断开RabbitMQ连接")
+            logger.info("已断开RabbitMQ连接")
     
     def send_message(self, topic: str, message: str):
-        if not self._is_connected:
+        if not self._check_connection():
             self.connect()
         
-        try:
-            self.channel.basic_publish(
-                exchange=self.exchange_name,
-                routing_key=topic,
-                body=json.dumps({
-                    'topic': topic,
-                    'message': message
-                }),
-                properties=pika.BasicProperties(
-                    delivery_mode=2,
+        max_retries = 2
+        retry_count = 0
+        
+        while retry_count < max_retries:
+            try:
+                self.channel.basic_publish(
+                    exchange=self.exchange_name,
+                    routing_key=topic,
+                    body=json.dumps({
+                        'topic': topic,
+                        'message': message
+                    }),
+                    properties=pika.BasicProperties(
+                        delivery_mode=2,
+                    )
                 )
-            )
-            print(f"消息已发送到topic: {topic}")
-        except Exception as e:
-            print(f"发送消息失败: {e}")
-            raise
+                logger.info(f"消息已发送到topic: {topic}")
+                return
+            except Exception as e:
+                logger.info(f"发送消息失败: {e}")
+                retry_count += 1
+                if retry_count < max_retries:
+                    logger.info(f"尝试重新连接 ({retry_count}/{max_retries-1})...")
+                    self._is_connected = False
+                    self.connect()
+                else:
+                    raise
     
     def _process_message_async(self, callback, ch, method, properties, body):
         def worker():
@@ -87,11 +113,12 @@ class MessageBus:
                 callback(msg_topic, msg_content)
                 ch.basic_ack(delivery_tag=method.delivery_tag)
             except json.JSONDecodeError as e:
-                print(f"消息解析失败: {e}")
+                logger.error(f"消息解析失败: {e}")
                 ch.basic_nack(delivery_tag=method.delivery_tag)
             except Exception as e:
-                print(f"消息处理失败: {e}")
-                ch.basic_nack(delivery_tag=method.delivery_tag)
+                logger.error(f"消息处理失败: {e}")
+                # ch.basic_nack(delivery_tag=method.delivery_tag)
+                ch.basic_nack(delivery_tag=method.delivery_tag,requeue = False)
         
         thread = threading.Thread(target=worker, daemon=True)
         thread.start()
@@ -106,11 +133,12 @@ class MessageBus:
             callback(msg_topic, msg_content)
             ch.basic_ack(delivery_tag=method.delivery_tag)
         except json.JSONDecodeError as e:
-            print(f"消息解析失败: {e}")
+            logger.error(f"消息解析失败: {e}")
             ch.basic_nack(delivery_tag=method.delivery_tag)
         except Exception as e:
-            print(f"消息处理失败: {e}")
-            ch.basic_nack(delivery_tag=method.delivery_tag)
+            logger.error(f"消息处理失败: {e}")
+            # ch.basic_nack(delivery_tag=method.delivery_tag)
+            ch.basic_nack(delivery_tag=method.delivery_tag,requeue = False)
     
     def subscribe(self, topic: str, callback: Callable):
         if not self._is_connected:
@@ -118,6 +146,10 @@ class MessageBus:
         #队列声明
         queue_name = f'queue_{topic}'
         self.channel.queue_declare(queue=queue_name, durable=True)
+
+        #清空队列中的所有消息
+        self.channel.queue_purge(queue=queue_name)
+
         #队列绑定交换机
         self.channel.queue_bind(
             exchange=self.exchange_name,
@@ -137,21 +169,21 @@ class MessageBus:
             on_message_callback=on_message
         )
         
-        print(f"开始监听topic: {topic} (异步处理: {self.async_processing})")
+        logger.info(f"开始监听topic: {topic} (异步处理: {self.async_processing})")
         try:
             self.channel.start_consuming()
         except KeyboardInterrupt:
-            print("停止监听")
+            logger.error("停止监听")
             self.channel.stop_consuming()
     
     def start_listening(self):
         if not self._is_connected:
             self.connect()
-        print("开始监听消息...")
+        logger.info("开始监听消息...")
         try:
             self.channel.start_consuming()
         except KeyboardInterrupt:
-            print("停止监听")
+            logger.error("停止监听")
             self.channel.stop_consuming()
 
 

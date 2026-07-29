@@ -1,5 +1,15 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+from datetime import datetime
+from conf.logging_config import setup_logger
+
+logger = setup_logger()
+
+def trans_time(time_ori: str):
+
+    string_tradeid = datetime.strptime(time_ori, "%Y-%m-%d %H:%M:%S").strftime("%Y%m%d%H%M%S")
+    string_tradeid += "06"
+    return string_tradeid
 
 class MessageSendRequest(BaseModel):
     topic: str
@@ -7,14 +17,14 @@ class MessageSendRequest(BaseModel):
 
 class ControlRequest(BaseModel):
     appid: int
-    tradeid: int
-    prd_num: int = 8
+    tradeid: str
+    prd_num: int = 16
     topic: str = "MSG_PAS_AI"
 
 class ModeStartRequest(BaseModel):
     appid: int
-    tradeid: int
-    prd_num: int = 8
+    tradeid: str
+    prd_num: int = 16
 
 class HTTPController:
     def __init__(self, message_bus_service, process_manager):
@@ -36,7 +46,11 @@ class HTTPController:
         
         @app.post("/api/data-prepare")
         async def run_data_prepare(request: ControlRequest):
-            return self.message_bus_service.send_control(201, request.appid, request.tradeid, request.prd_num, request.topic)
+
+            str_tradeid = trans_time(request.tradeid)
+            logger.info(f"转换后的tradeid: {str_tradeid}")
+
+            return self.message_bus_service.send_control(201, request.appid, str_tradeid, request.prd_num, request.topic)
         
         @app.post("/api/scenario-generation")
         async def run_scenario_generation(request: ControlRequest):
@@ -60,7 +74,11 @@ class HTTPController:
         
         @app.post("/api/mode/{mode_name}")
         async def start_mode(mode_name: str, request: ModeStartRequest):
-            return self.process_manager.start_mode(mode_name, request.appid, request.tradeid, request.prd_num)
+
+            str_tradeid = trans_time(request.tradeid)
+            logger.info(f"转换后的tradeid: {str_tradeid}")
+
+            return self.process_manager.start_mode(mode_name, request.appid, str_tradeid, request.prd_num)
         
         @app.delete("/api/mode/{mode_name}")
         async def stop_mode(mode_name: str):

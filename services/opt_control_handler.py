@@ -1,6 +1,10 @@
 from utils.system import run_system_cmd
 from utils.config import read_conf_file_ext
 
+from conf.logging_config import setup_logger
+
+logger = setup_logger()
+
 class OptControlHandler:
     def __init__(self, appid, tradeid, prd_num, topic, las_ctrl_info_flnm, qrtp_home, map_confpar):
         self.appid = appid
@@ -12,11 +16,11 @@ class OptControlHandler:
         self.map_confpar = map_confpar
     
     def handle_message(self, msg_topic, message):
-        print(f"收到消息: topic={msg_topic}, message={message}")
+        logger.info(f"收到消息: topic={msg_topic}, message={message}")
         
         msg_list = message.split("#")
         if len(msg_list) < 2:
-            print("消息格式错误")
+            logger.error("消息格式错误")
             return
         
         msg_appid = int(msg_list[0])
@@ -43,13 +47,13 @@ class OptControlHandler:
         elif ctrltype == 206:
             self.handle_206(msg_appid)
         else:
-            print(f"未知的ctrltype: {ctrltype}")
+            logger.error(f"未知的ctrltype: {ctrltype}")
     
     def handle_201(self, msg_appid):
-        print("$$$$$$$ enter 201 $$$$$$$$")
-        print(f"--------- appid ---------{msg_appid}")
-        print(f"########  topic ########{self.topic}")
-        print(f"--------- tradeid ---------{self.tradeid}")
+        logger.info("$$$$$$$ enter 201 $$$$$$$$")
+        logger.info(f"--------- appid ---------{msg_appid}")
+        logger.info(f"########  topic ########{self.topic}")
+        logger.info(f"--------- tradeid ---------{self.tradeid}")
         
         cmd = "gz53_UDP_Ctl.sh StartNewLoopFromDataCreate"
         run_system_cmd(cmd)
@@ -57,7 +61,7 @@ class OptControlHandler:
         cmd = f"/home/qrtp/gc/anaconda3/envs/py310/bin/python /home/qrtp/gc/gz_dev/LASCH_GS/Rtdb_IOs/getBatDataFromSCUCInputs.py --trade_id {self.tradeid} --appno {msg_appid} --prd_num {self.prd_num} >2"
         
         self.calproinfo("抽取QS文件数据写库：开始！", msg_appid)
-        print(f"cmdstr: {cmd}")
+        logger.info(f"cmdstr: {cmd}")
         run_system_cmd(cmd)
         
         self.calproinfo("抽取QS文件数据写库：完成！", msg_appid)
@@ -120,10 +124,10 @@ class OptControlHandler:
         run_system_cmd(cmd)
     
     def calproinfo(self, msg, appid):
-        print(f"[INFO] {msg}")
+        logger.info(f"[INFO] {msg}")
     
     def dataPrepairFromRealDb(self, tradeid, appid):
-        print("数据准备开始...")
+        logger.info("数据准备开始...")
         
         dataprepair_dir = self.map_confpar.get("dataprepair_dir", "")
         dataprepair_conf_dir = self.map_confpar.get("dataprepair_conf_dir", "")
@@ -137,4 +141,4 @@ class OptControlHandler:
                f"--fldgrouplabel tables")
         run_system_cmd(cmd)
         
-        print("数据准备完成!")
+        logger.info("数据准备完成!")
