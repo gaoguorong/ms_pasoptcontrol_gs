@@ -11,7 +11,7 @@ class MessageBusService:
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"发送消息失败: {str(e)}")
     
-    def send_control(self, ctrltype: int, appid: int, tradeid: int, prd_num: int = 8, topic: str = "MSG_PAS_AI"):
+    def send_control(self, ctrltype: int, appid: int, tradeid: str, prd_num: int = 16, topic: str = "MSG_PAS_AI"):
         message = f"{appid}#{ctrltype}#{tradeid}#{prd_num}"
         print(f"send message: {message}")
         return self.send(topic, message)

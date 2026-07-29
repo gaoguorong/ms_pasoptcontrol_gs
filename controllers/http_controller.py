@@ -46,26 +46,32 @@ class HTTPController:
         
         @app.post("/api/data-prepare")
         async def run_data_prepare(request: ControlRequest):
-
             str_tradeid = trans_time(request.tradeid)
             logger.info(f"转换后的tradeid: {str_tradeid}")
-
             return self.message_bus_service.send_control(201, request.appid, str_tradeid, request.prd_num, request.topic)
         
         @app.post("/api/scenario-generation")
         async def run_scenario_generation(request: ControlRequest):
-            return self.message_bus_service.send_control(202, request.appid, request.tradeid, request.prd_num, request.topic)
+            str_tradeid = trans_time(request.tradeid)
+            logger.info(f"转换后的tradeid: {str_tradeid}")
+            return self.message_bus_service.send_control(202, request.appid, str_tradeid, request.prd_num, request.topic)
         
         @app.post("/api/balance-analysis")
         async def run_balance_analysis(request: ControlRequest):
-            return self.message_bus_service.send_control(203, request.appid, request.tradeid, request.prd_num, request.topic)
+            str_tradeid = trans_time(request.tradeid)
+            logger.info(f"转换后的tradeid: {str_tradeid}")
+            return self.message_bus_service.send_control(203, request.appid, str_tradeid, request.prd_num, request.topic)
         
         @app.post("/api/multi-scn-simulation")
         async def run_multi_scn_simulation(request: ControlRequest):
+            str_tradeid = trans_time(request.tradeid)
+            logger.info(f"转换后的tradeid: {str_tradeid}")
             return self.message_bus_service.send_control(204, request.appid, request.tradeid, request.prd_num, request.topic)
         
         @app.post("/api/optimization")
         async def run_optimization(request: ControlRequest):
+            str_tradeid = trans_time(request.tradeid)
+            logger.info(f"转换后的tradeid: {str_tradeid}")
             return self.message_bus_service.send_control(205, request.appid, request.tradeid, request.prd_num, request.topic)
         
         @app.post("/api/security-check")
@@ -74,10 +80,8 @@ class HTTPController:
         
         @app.post("/api/mode/{mode_name}")
         async def start_mode(mode_name: str, request: ModeStartRequest):
-
             str_tradeid = trans_time(request.tradeid)
             logger.info(f"转换后的tradeid: {str_tradeid}")
-
             return self.process_manager.start_mode(mode_name, request.appid, str_tradeid, request.prd_num)
         
         @app.delete("/api/mode/{mode_name}")
