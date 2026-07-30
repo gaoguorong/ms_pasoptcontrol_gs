@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 from datetime import datetime
 from conf.logging_config import setup_logger
@@ -27,9 +28,10 @@ class ModeStartRequest(BaseModel):
     prd_num: int = 16
 
 class HTTPController:
-    def __init__(self, message_bus_service, process_manager):
+    def __init__(self, message_bus_service, process_manager, database_service):
         self.message_bus_service = message_bus_service
         self.process_manager = process_manager
+        self.database_service = database_service
     
     def register_routes(self, app: FastAPI):
         @app.get("/")
@@ -87,7 +89,12 @@ class HTTPController:
         @app.delete("/api/mode/{mode_name}")
         async def stop_mode(mode_name: str):
             return self.process_manager.stop_mode(mode_name)
-        
+
+        @app.get("/api/data_export")
+        async def export_data(format: str = "csv"):
+            logger.info(f"开始导出 LAS_BALANCE_FORM, 格式: {format}")
+            return self.database_service.export_las_balance_form(fmt=format)
+
         @app.get("/api/status")
         async def get_status():
             return self.process_manager.get_status()

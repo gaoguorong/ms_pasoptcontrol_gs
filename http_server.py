@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from message_bus import MessageBus, MessageBusConfig
-from services import ProcessManager, MessageBusService
+from services import ProcessManager, MessageBusService, DatabaseService
 from controllers import HTTPController
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -25,7 +25,8 @@ def create_app(message_bus):
 
     message_bus_service = MessageBusService(message_bus)
     process_manager = ProcessManager()
-    controller = HTTPController(message_bus_service, process_manager)
+    database_service = DatabaseService()
+    controller = HTTPController(message_bus_service, process_manager, database_service)
     controller.register_routes(app)
     return app
 
