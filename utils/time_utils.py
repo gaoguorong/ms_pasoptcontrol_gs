@@ -38,11 +38,13 @@ def check_trade_seq_status(fname):
 def check_module_status(fname, modulename):
     try:
         with open(fname, 'r', encoding='utf-8') as f:
-            content = f.read()
-            module_pattern = rf'{modulename}\s*=\s*(\d+)'
-            status_match = re.search(module_pattern, content)
-            if status_match:
-                return int(status_match.group(1))
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                fields = line.split(',')
+                if len(fields) >= 4 and fields[1].strip() == modulename:
+                    return int(fields[3].strip())
     except Exception as e:
         print(f"Error reading module status file: {e}")
     
