@@ -67,10 +67,15 @@ class MessageBus:
             if thread.is_alive():
                 thread.join(timeout=5)
         
-        if self.connection and self._is_connected:
-            self.connection.close()
+        try:
+            if self.connection and self._is_connected:
+                if self.connection.is_open:
+                    self.connection.close()
+                self._is_connected = False
+                logger.info("已断开RabbitMQ连接")
+        except Exception as e:
+            logger.warning(f"断开RabbitMQ连接时出现异常(可忽略): {e}")
             self._is_connected = False
-            logger.info("已断开RabbitMQ连接")
     
     def send_message(self, topic: str, message: str):
         if not self._check_connection():
@@ -143,14 +148,11 @@ class MessageBus:
     def subscribe(self, topic: str, callback: Callable):
         if not self._is_connected:
             self.connect()
-        #队列声明
         queue_name = f'queue_{topic}'
         self.channel.queue_declare(queue=queue_name, durable=True)
 
-        #清空队列中的所有消息
         self.channel.queue_purge(queue=queue_name)
 
-        #队列绑定交换机
         self.channel.queue_bind(
             exchange=self.exchange_name,
             queue=queue_name,
@@ -170,11 +172,37 @@ class MessageBus:
         )
         
         logger.info(f"开始监听topic: {topic} (异步处理: {self.async_processing})")
-        try:
-            self.channel.start_consuming()
-        except KeyboardInterrupt:
-            logger.error("停止监听")
-            self.channel.stop_consuming()
+        while True:
+            try:
+                self.channel.start_consuming()
+                break
+            except KeyboardInterrupt:
+                logger.error("停止监听")
+                self.channel.stop_consuming()
+                break
+            except pika.exceptions.StreamLostError as e:
+                logger.warning(f"RabbitMQ流连接丢失: {e}, 尝试重连...")
+                self._is_connected = False
+                try:
+                    self.connect()
+                    self.channel.queue_declare(queue=queue_name, durable=True)
+                    self.channel.queue_bind(
+                        exchange=self.exchange_name,
+                        queue=queue_name,
+                        routing_key=topic
+                    )
+                    self.channel.basic_consume(
+                        queue=queue_name,
+                        on_message_callback=on_message
+                    )
+                    logger.info("RabbitMQ重连成功, 继续监听")
+                except Exception as re_err:
+                    logger.error(f"RabbitMQ重连失败: {re_err}")
+                    break
+            except Exception as e:
+                logger.error(f"消息监听异常: {e}")
+                self._is_connected = False
+                break
     
     def start_listening(self):
         if not self._is_connected:
@@ -185,6 +213,12 @@ class MessageBus:
         except KeyboardInterrupt:
             logger.error("停止监听")
             self.channel.stop_consuming()
+        except pika.exceptions.StreamLostError as e:
+            logger.warning(f"RabbitMQ流连接丢失: {e}")
+            self._is_connected = False
+        except Exception as e:
+            logger.error(f"消息监听异常: {e}")
+            self._is_connected = False
 
 
 class MessageBusConfig:

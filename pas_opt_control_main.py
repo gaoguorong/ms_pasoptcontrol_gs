@@ -22,7 +22,6 @@ from conf.logging_config import setup_logger
 
 logger = setup_logger()
 
-
 def dataPrepairFromRealDb(tradeid, appid, topic, map_confpar):
     logger.info("数据准备开始...")
     
@@ -354,6 +353,8 @@ def mode_manual(appid, tradeid, prd_num, topic, las_ctrl_info_flnm, qrtp_home, m
         mb.subscribe(topic, handler.handle_message)
     except KeyboardInterrupt:
         logger.error("停止监听")
+    except Exception as e:
+        logger.error(f"监听异常: {e}")
     finally:
         mb.disconnect()
 

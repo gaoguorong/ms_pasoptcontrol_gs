@@ -68,13 +68,13 @@ class HTTPController:
         async def run_multi_scn_simulation(request: ControlRequest):
             str_tradeid = trans_time(request.tradeid)
             logger.info(f"转换后的tradeid: {str_tradeid}")
-            return self.message_bus_service.send_control(204, request.appid, request.tradeid, request.prd_num, request.topic)
+            return self.message_bus_service.send_control(204, request.appid, str_tradeid, request.prd_num, request.topic)
         
         @app.post("/api/optimization")
         async def run_optimization(request: ControlRequest):
             str_tradeid = trans_time(request.tradeid)
             logger.info(f"转换后的tradeid: {str_tradeid}")
-            return self.message_bus_service.send_control(205, request.appid, request.tradeid, request.prd_num, request.topic)
+            return self.message_bus_service.send_control(205, request.appid, str_tradeid, request.prd_num, request.topic)
         
         @app.post("/api/security-check")
         async def run_security_check(request: ControlRequest):

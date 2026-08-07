@@ -79,15 +79,15 @@ class OptControlHandler:
         run_system_cmd(cmd)
         self.calproinfo("前瞻调度场景生成：完成！", msg_appid)
         
-        self.calproinfo("前瞻多场景推演：开始！", msg_appid)
-        cmd = "gz53_UDP_Ctl.sh MultiScnSimulation"
-        run_system_cmd(cmd)
-        self.calproinfo("前瞻多场景推演：完成！", msg_appid)
-        
-        self.calproinfo("前瞻平衡分析预警：开始！", msg_appid)
-        cmd = "gz53_UDP_Ctl.sh BalanceAnalysis"
-        run_system_cmd(cmd)
-        self.calproinfo("前瞻平衡分析预警：完成！", msg_appid)
+        # self.calproinfo("前瞻多场景推演：开始！", msg_appid)
+        # cmd = "gz53_UDP_Ctl.sh MultiScnSimulation"
+        # run_system_cmd(cmd)
+        # self.calproinfo("前瞻多场景推演：完成！", msg_appid)
+        #
+        # self.calproinfo("前瞻平衡分析预警：开始！", msg_appid)
+        # cmd = "gz53_UDP_Ctl.sh BalanceAnalysis"
+        # run_system_cmd(cmd)
+        # self.calproinfo("前瞻平衡分析预警：完成！", msg_appid)
     
     def handle_203(self, msg_appid):
         self.calproinfo("前瞻平衡分析预警：开始！", msg_appid)
